@@ -40,15 +40,27 @@ export function getDataFilePath(gender: 'female' | 'male', month: number, year =
   return path.resolve(process.cwd(), 'data', year.toString(), `${gender}-${monthStr}.json`);
 }
 
+function parseMonthFile(raw: string, filePath: string): ParticipantRecord[] {
+  if (raw.trim() === '') {
+    throw new Error(`Arquivo de dados vazio: ${filePath}. Remova o arquivo ou preencha com [].`);
+  }
+  try {
+    return JSON.parse(raw) as ParticipantRecord[];
+  } catch (err: any) {
+    throw new Error(`JSON inválido em ${filePath}: ${err.message}`, { cause: err });
+  }
+}
+
 export async function loadMonthData(gender: 'female' | 'male', month: number): Promise<ParticipantRecord[]> {
   const filePath = getDataFilePath(gender, month);
+  let raw: string;
   try {
-    const raw = await fs.promises.readFile(filePath, 'utf-8');
-    return JSON.parse(raw) as ParticipantRecord[];
+    raw = await fs.promises.readFile(filePath, 'utf-8');
   } catch (err: any) {
     if (err.code === 'ENOENT') return [];
     throw err;
   }
+  return parseMonthFile(raw, filePath);
 }
 
 export function loadMonthDataSync(
@@ -58,7 +70,7 @@ export function loadMonthDataSync(
 ): ParticipantRecord[] {
   const filePath = getDataFilePath(gender, month, year);
   if (!fs.existsSync(filePath)) return [];
-  return JSON.parse(fs.readFileSync(filePath, 'utf-8')) as ParticipantRecord[];
+  return parseMonthFile(fs.readFileSync(filePath, 'utf-8'), filePath);
 }
 
 export function appendKm(
