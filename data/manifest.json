@@ -1,6 +1,6 @@
 {
   "year": 2026,
-  "currentMonth": 11,
+  "currentMonth": 12,
   "months": [
     {
       "month": 2,
@@ -51,6 +51,11 @@
       "month": 11,
       "slug": "novembro",
       "monthName": "Novembro"
+    },
+    {
+      "month": 12,
+      "slug": "dezembro",
+      "monthName": "Dezembro"
     }
   ]
 }
