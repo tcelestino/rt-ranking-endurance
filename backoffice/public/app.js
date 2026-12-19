@@ -160,9 +160,11 @@ function addManualEntry(name) {
   });
   closeConfirm();
   renderCards();
-  const index = [...state.selected.keys()].indexOf(name);
-  const rows = $('cards').children[index].querySelectorAll('.image');
-  scroller.scrollToElement(rows[rows.length - 1]);
+  const card = [...$('cards').children].find((el) => el.dataset.name === name);
+  const rows = card.querySelectorAll('.image');
+  const row = rows[rows.length - 1];
+  scroller.scrollToElement(row);
+  row.querySelector('.image-km input').focus({ preventScroll: true });
 }
 
 // ---------- Cards de cada participante ----------
@@ -175,6 +177,7 @@ function renderCards() {
 
   for (const [name, items] of state.selected) {
     const card = $('card-template').content.firstElementChild.cloneNode(true);
+    card.dataset.name = name;
     card.querySelector('.card-name').textContent = name;
     card.querySelector('.card-total').textContent = `Total atual: ${formatKm(findParticipant(name).total)}`;
 
@@ -193,6 +196,10 @@ function renderCards() {
     });
 
     card.querySelector('.add-manual').addEventListener('click', () => addManualEntry(name));
+
+    // numera as linhas manuais do corredor (Manual 1, Manual 2...) para distingui-las nas mensagens de erro
+    let manualCount = 0;
+    for (const item of items) if (item.manual) item.filename = `Manual ${++manualCount}`;
 
     const list = card.querySelector('.images');
     for (const item of items) list.append(renderImage(name, item));

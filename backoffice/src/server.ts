@@ -30,7 +30,7 @@ import {
   removeParticipant,
   saveParticipants,
 } from '../../processor/participantsParser';
-import { SaveEntry, validateSaveEntry } from './saveEntry';
+import { assertNoDuplicateImages, imageEntries, isManualEntry, RawSaveEntry, SaveEntry, validateSaveEntry } from './saveEntry';
 import { buildStats } from '../../processor/stats';
 import { capitalizeFirstLetter, getCurrentMonth } from '../../processor/utils';
 
@@ -203,26 +203,21 @@ app.post('/api/analyze', async (req, res, next) => {
 
 app.post('/api/save', async (req, res, next) => {
   try {
-    const entries: SaveEntry[] = req.body?.entries;
+    const entries: RawSaveEntry[] = req.body?.entries;
     if (!Array.isArray(entries) || entries.length === 0) throw new HttpError(400, 'Nenhum registro para salvar');
 
     const month = getCurrentMonth();
     const byGender: Record<Gender, { canonicalName: string; entry: SaveEntry }[]> = { female: [], male: [] };
-    const hashes = new Set<string>();
 
+    const validated: { entry: SaveEntry; label: string }[] = [];
     for (const entry of entries) {
       const { gender, canonicalName } = resolveParticipant(entry.name);
-      entry.pace ??= null;
       validateSaveEntry(entry, canonicalName);
-      if (entry.manual !== true) {
-        const hash = entry.hash as string;
-        if (hashes.has(hash) || getCached(hash)) {
-          throw new HttpError(409, `Imagem ${entry.filename} (${canonicalName}) já foi processada`);
-        }
-        hashes.add(hash);
-      }
+      entry.pace ??= null;
+      validated.push({ entry, label: canonicalName });
       byGender[gender].push({ canonicalName, entry });
     }
+    assertNoDuplicateImages(validated, (hash) => getCached(hash) !== null);
 
     const today = new Date().toISOString().slice(0, 10);
     for (const gender of Object.keys(byGender) as Gender[]) {
@@ -232,14 +227,8 @@ app.post('/api/save', async (req, res, next) => {
         appendKm(data, canonicalName, entry.km, entry.pace);
       }
       await saveMonthData(gender, month, data);
-      for (const { entry } of byGender[gender]) {
-        if (entry.manual === true) continue;
-        storeCache(entry.hash as string, {
-          km: entry.km,
-          pace: entry.pace,
-          date: today,
-          filename: entry.filename as string,
-        });
+      for (const entry of imageEntries(byGender[gender].map((item) => item.entry))) {
+        storeCache(entry.hash, { km: entry.km, pace: entry.pace, date: today, filename: entry.filename });
       }
     }
 
@@ -247,7 +236,7 @@ app.post('/api/save', async (req, res, next) => {
       {
         month,
         entries: entries.length,
-        manual: entries.filter((e) => e.manual === true).length,
+        manual: validated.filter((v) => isManualEntry(v.entry)).length,
         female: byGender.female.length,
         male: byGender.male.length,
         totalKm: Number(entries.reduce((sum, e) => sum + e.km, 0).toFixed(2)),
