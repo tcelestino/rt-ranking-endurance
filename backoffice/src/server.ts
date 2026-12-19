@@ -13,7 +13,7 @@ import { extractActivityFromImageBuffer } from '../../processor/imageAnalyzerClo
 import { computeHashFromBuffer, getCached, removeCache, storeCache } from '../../processor/cacheManager';
 import { appendKm, getMonthName, loadMonthData, saveMonthData } from '../../processor/jsonUpdater';
 import { generateManifest, isManifestCurrent } from '../../processor/manifest';
-import { averagePace, isValidPace, paceTotals } from '../../processor/pace';
+import { averagePace, paceTotals } from '../../processor/pace';
 import { writeRankingMarkdown } from '../../processor/markdownGenerator';
 import {
   buildRankingMarkdown,
@@ -30,18 +30,11 @@ import {
   removeParticipant,
   saveParticipants,
 } from '../../processor/participantsParser';
+import { SaveEntry, validateSaveEntry } from './saveEntry';
 import { buildStats } from '../../processor/stats';
 import { capitalizeFirstLetter, getCurrentMonth } from '../../processor/utils';
 
 type Gender = 'female' | 'male';
-
-interface SaveEntry {
-  name: string;
-  km: number;
-  pace?: number | null;
-  hash: string;
-  filename: string;
-}
 
 const PORT = Number(process.env.BACKOFFICE_PORT) || 3002;
 const SUPPORTED_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
@@ -219,20 +212,15 @@ app.post('/api/save', async (req, res, next) => {
 
     for (const entry of entries) {
       const { gender, canonicalName } = resolveParticipant(entry.name);
-      if (typeof entry.km !== 'number' || !Number.isFinite(entry.km) || entry.km <= 0) {
-        throw new HttpError(400, `Km inválido para ${canonicalName}: ${entry.km}`);
-      }
       entry.pace ??= null;
-      if (entry.pace !== null && !isValidPace(entry.pace)) {
-        throw new HttpError(400, `Pace inválido para ${canonicalName}: ${entry.pace}`);
+      validateSaveEntry(entry, canonicalName);
+      if (!entry.manual) {
+        const hash = entry.hash as string;
+        if (hashes.has(hash) || getCached(hash)) {
+          throw new HttpError(409, `Imagem ${entry.filename} (${canonicalName}) já foi processada`);
+        }
+        hashes.add(hash);
       }
-      if (typeof entry.hash !== 'string' || !/^[a-f0-9]{64}$/.test(entry.hash)) {
-        throw new HttpError(400, `Hash inválido para ${canonicalName}`);
-      }
-      if (hashes.has(entry.hash) || getCached(entry.hash)) {
-        throw new HttpError(409, `Imagem ${entry.filename} (${canonicalName}) já foi processada`);
-      }
-      hashes.add(entry.hash);
       byGender[gender].push({ canonicalName, entry });
     }
 
@@ -245,7 +233,13 @@ app.post('/api/save', async (req, res, next) => {
       }
       await saveMonthData(gender, month, data);
       for (const { entry } of byGender[gender]) {
-        storeCache(entry.hash, { km: entry.km, pace: entry.pace, date: today, filename: entry.filename });
+        if (entry.manual) continue;
+        storeCache(entry.hash as string, {
+          km: entry.km,
+          pace: entry.pace,
+          date: today,
+          filename: entry.filename as string,
+        });
       }
     }
 
@@ -253,6 +247,7 @@ app.post('/api/save', async (req, res, next) => {
       {
         month,
         entries: entries.length,
+        manual: entries.filter((e) => e.manual).length,
         female: byGender.female.length,
         male: byGender.male.length,
         totalKm: Number(entries.reduce((sum, e) => sum + e.km, 0).toFixed(2)),
