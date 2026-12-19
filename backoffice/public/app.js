@@ -336,7 +336,7 @@ function collectEntries() {
   const ready = items.filter(({ item }) => item.status === 'done');
   const invalid = ready.find(({ item }) => !Number.isFinite(item.km) || item.km <= 0);
   if (invalid) throw new Error(`Km inválido em ${invalid.item.filename} (${invalid.name}).`);
-  if (ready.length === 0) throw new Error('Nenhuma imagem válida para salvar.');
+  if (ready.length === 0) throw new Error('Nenhum registro válido para salvar.');
 
   return ready.map(({ name, item }) => {
     const pace = parsePaceInput(item.paceText);

@@ -214,7 +214,7 @@ app.post('/api/save', async (req, res, next) => {
       const { gender, canonicalName } = resolveParticipant(entry.name);
       entry.pace ??= null;
       validateSaveEntry(entry, canonicalName);
-      if (!entry.manual) {
+      if (entry.manual !== true) {
         const hash = entry.hash as string;
         if (hashes.has(hash) || getCached(hash)) {
           throw new HttpError(409, `Imagem ${entry.filename} (${canonicalName}) já foi processada`);
@@ -233,7 +233,7 @@ app.post('/api/save', async (req, res, next) => {
       }
       await saveMonthData(gender, month, data);
       for (const { entry } of byGender[gender]) {
-        if (entry.manual) continue;
+        if (entry.manual === true) continue;
         storeCache(entry.hash as string, {
           km: entry.km,
           pace: entry.pace,
@@ -247,7 +247,7 @@ app.post('/api/save', async (req, res, next) => {
       {
         month,
         entries: entries.length,
-        manual: entries.filter((e) => e.manual).length,
+        manual: entries.filter((e) => e.manual === true).length,
         female: byGender.female.length,
         male: byGender.male.length,
         totalKm: Number(entries.reduce((sum, e) => sum + e.km, 0).toFixed(2)),

@@ -43,3 +43,11 @@ test('sem manual e sem hash lança', () => {
 test('manual false com hash curto lança', () => {
   assertRejects({ name: 'Eli', km: 5, hash: 'abc', manual: false }, 'Hash inválido para Eli');
 });
+
+test('manual string "true" sem hash lança', () => {
+  assertRejects({ name: 'Eli', km: 5, manual: 'true' as unknown as boolean }, 'Hash inválido para Eli');
+});
+
+test('manual 1 sem hash lança', () => {
+  assertRejects({ name: 'Eli', km: 5, manual: 1 as unknown as boolean }, 'Hash inválido para Eli');
+});
