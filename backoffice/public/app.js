@@ -134,12 +134,37 @@ function toggleRunner(name, checked) {
   if (checked) {
     state.selected.set(name, []);
   } else {
-    for (const item of state.selected.get(name) ?? []) URL.revokeObjectURL(item.previewUrl);
+    for (const item of state.selected.get(name) ?? []) revokePreview(item);
     state.selected.delete(name);
   }
   closeConfirm();
   renderCards();
   if (checked) scroller.scrollToElement($('cards').lastElementChild);
+}
+
+function revokePreview(item) {
+  if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+}
+
+function addManualEntry(name) {
+  state.selected.get(name).push({
+    id: nextImageId++,
+    manual: true,
+    filename: 'Manual',
+    status: 'done',
+    km: null,
+    paceText: '',
+    hash: null,
+    previewUrl: null,
+    error: null,
+  });
+  closeConfirm();
+  renderCards();
+  const card = [...$('cards').children].find((el) => el.dataset.name === name);
+  const rows = card.querySelectorAll('.image');
+  const row = rows[rows.length - 1];
+  scroller.scrollToElement(row);
+  row.querySelector('.image-km input').focus({ preventScroll: true });
 }
 
 // ---------- Cards de cada participante ----------
@@ -152,6 +177,7 @@ function renderCards() {
 
   for (const [name, items] of state.selected) {
     const card = $('card-template').content.firstElementChild.cloneNode(true);
+    card.dataset.name = name;
     card.querySelector('.card-name').textContent = name;
     card.querySelector('.card-total').textContent = `Total atual: ${formatKm(findParticipant(name).total)}`;
 
@@ -169,6 +195,12 @@ function renderCards() {
       addFiles(name, e.dataTransfer.files);
     });
 
+    card.querySelector('.add-manual').addEventListener('click', () => addManualEntry(name));
+
+    // numera as linhas manuais do corredor (Manual 1, Manual 2...) para distingui-las nas mensagens de erro
+    let manualCount = 0;
+    for (const item of items) if (item.manual) item.filename = `Manual ${++manualCount}`;
+
     const list = card.querySelector('.images');
     for (const item of items) list.append(renderImage(name, item));
     container.append(card);
@@ -178,7 +210,8 @@ function renderCards() {
 function renderImage(name, item) {
   const li = $('image-template').content.firstElementChild.cloneNode(true);
   li.dataset.status = item.status;
-  li.querySelector('img').src = item.previewUrl;
+  if (item.manual) li.querySelector('img').remove();
+  else li.querySelector('img').src = item.previewUrl;
   li.querySelector('.image-name').textContent = item.filename;
 
   const kmInput = li.querySelector('.image-km input');
@@ -209,7 +242,7 @@ function renderImage(name, item) {
 
   li.querySelector('.image-status').textContent = statusText(item);
   li.querySelector('.image-remove').addEventListener('click', () => {
-    URL.revokeObjectURL(item.previewUrl);
+    revokePreview(item);
     const items = state.selected.get(name);
     items.splice(items.indexOf(item), 1);
     closeConfirm();
@@ -219,6 +252,7 @@ function renderImage(name, item) {
 }
 
 function statusText(item) {
+  if (item.manual) return 'Entrada manual';
   switch (item.status) {
     case 'pending':
       return 'Aguardando análise';
@@ -309,13 +343,14 @@ function collectEntries() {
   const ready = items.filter(({ item }) => item.status === 'done');
   const invalid = ready.find(({ item }) => !Number.isFinite(item.km) || item.km <= 0);
   if (invalid) throw new Error(`Km inválido em ${invalid.item.filename} (${invalid.name}).`);
-  if (ready.length === 0) throw new Error('Nenhuma imagem válida para salvar.');
+  if (ready.length === 0) throw new Error('Nenhum registro válido para salvar.');
 
   return ready.map(({ name, item }) => {
     const pace = parsePaceInput(item.paceText);
     if (pace === undefined) {
       throw new Error(`Pace inválido em ${item.filename} (${name}). Use m:ss, entre 2:00 e 20:00.`);
     }
+    if (item.manual) return { name, km: item.km, pace, manual: true };
     return { name, km: item.km, pace, hash: item.hash, filename: item.filename };
   });
 }
@@ -366,7 +401,7 @@ async function save() {
     const entries = collectEntries();
     applyState(await postJson('/api/save', { entries }));
     for (const items of state.selected.values()) {
-      for (const item of items) URL.revokeObjectURL(item.previewUrl);
+      for (const item of items) revokePreview(item);
     }
     state.selected.clear();
     closeConfirm();

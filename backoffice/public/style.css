@@ -362,6 +362,11 @@ button.attention {
   color: var(--color-accent);
 }
 
+.add-manual {
+  display: block;
+  margin-top: 10px;
+}
+
 .images {
   list-style: none;
   display: flex;
