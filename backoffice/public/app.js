@@ -134,12 +134,35 @@ function toggleRunner(name, checked) {
   if (checked) {
     state.selected.set(name, []);
   } else {
-    for (const item of state.selected.get(name) ?? []) URL.revokeObjectURL(item.previewUrl);
+    for (const item of state.selected.get(name) ?? []) revokePreview(item);
     state.selected.delete(name);
   }
   closeConfirm();
   renderCards();
   if (checked) scroller.scrollToElement($('cards').lastElementChild);
+}
+
+function revokePreview(item) {
+  if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+}
+
+function addManualEntry(name) {
+  state.selected.get(name).push({
+    id: nextImageId++,
+    manual: true,
+    filename: 'Manual',
+    status: 'done',
+    km: null,
+    paceText: '',
+    hash: null,
+    previewUrl: null,
+    error: null,
+  });
+  closeConfirm();
+  renderCards();
+  const index = [...state.selected.keys()].indexOf(name);
+  const rows = $('cards').children[index].querySelectorAll('.image');
+  scroller.scrollToElement(rows[rows.length - 1]);
 }
 
 // ---------- Cards de cada participante ----------
@@ -169,6 +192,8 @@ function renderCards() {
       addFiles(name, e.dataTransfer.files);
     });
 
+    card.querySelector('.add-manual').addEventListener('click', () => addManualEntry(name));
+
     const list = card.querySelector('.images');
     for (const item of items) list.append(renderImage(name, item));
     container.append(card);
@@ -178,7 +203,8 @@ function renderCards() {
 function renderImage(name, item) {
   const li = $('image-template').content.firstElementChild.cloneNode(true);
   li.dataset.status = item.status;
-  li.querySelector('img').src = item.previewUrl;
+  if (item.manual) li.querySelector('img').remove();
+  else li.querySelector('img').src = item.previewUrl;
   li.querySelector('.image-name').textContent = item.filename;
 
   const kmInput = li.querySelector('.image-km input');
@@ -209,7 +235,7 @@ function renderImage(name, item) {
 
   li.querySelector('.image-status').textContent = statusText(item);
   li.querySelector('.image-remove').addEventListener('click', () => {
-    URL.revokeObjectURL(item.previewUrl);
+    revokePreview(item);
     const items = state.selected.get(name);
     items.splice(items.indexOf(item), 1);
     closeConfirm();
@@ -219,6 +245,7 @@ function renderImage(name, item) {
 }
 
 function statusText(item) {
+  if (item.manual) return 'Entrada manual';
   switch (item.status) {
     case 'pending':
       return 'Aguardando análise';
@@ -316,6 +343,7 @@ function collectEntries() {
     if (pace === undefined) {
       throw new Error(`Pace inválido em ${item.filename} (${name}). Use m:ss, entre 2:00 e 20:00.`);
     }
+    if (item.manual) return { name, km: item.km, pace, manual: true };
     return { name, km: item.km, pace, hash: item.hash, filename: item.filename };
   });
 }
@@ -366,7 +394,7 @@ async function save() {
     const entries = collectEntries();
     applyState(await postJson('/api/save', { entries }));
     for (const items of state.selected.values()) {
-      for (const item of items) URL.revokeObjectURL(item.previewUrl);
+      for (const item of items) revokePreview(item);
     }
     state.selected.clear();
     closeConfirm();
