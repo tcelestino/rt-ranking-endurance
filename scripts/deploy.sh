@@ -18,6 +18,7 @@ DATE_BRANCH=$(date +"%d-%m-%Y")
 BRANCH_NAME="update-${DATE_BRANCH}"
 COMMIT_MSG="update: dados ${DATE_BR}"
 PR_TITLE="Atualização: ${DATE_BR}"
+PR_TEMPLATE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.github/PULL_REQUEST_TEMPLATE/atualizacao-dados.md"
 
 resolve_branch_name() {
   local base_name="$1"
@@ -73,11 +74,16 @@ git push -u origin "$BRANCH_NAME" --force-with-lease
 
 PR_URL=$(gh pr list --head "$BRANCH_NAME" --state open --json url --jq '.[0].url // empty')
 if [ -z "$PR_URL" ]; then
+  if [ ! -f "$PR_TEMPLATE" ]; then
+    echo "Erro: template do PR não encontrado em $PR_TEMPLATE" >&2
+    exit 1
+  fi
+  PR_BODY=$(sed "s|^<!--.*-->\$|${COMMIT_MSG}|" "$PR_TEMPLATE")
   PR_URL=$(gh pr create \
     --base "$BASE_BRANCH" \
     --head "$BRANCH_NAME" \
     --title "$PR_TITLE" \
-    --body "$COMMIT_MSG")
+    --body "$PR_BODY")
 fi
 
 if [ "$AUTO_MERGE" = false ]; then
