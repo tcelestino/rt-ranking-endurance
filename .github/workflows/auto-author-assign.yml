@@ -3,7 +3,7 @@ name: 'Auto Author Assign'
 on:
   issues:
     types: [opened, reopened]
-  pull_request_target:
+  pull_request:
     types: [opened, reopened]
 
 permissions:
@@ -12,6 +12,8 @@ permissions:
 
 jobs:
   assign-author:
+    # PRs de fork recebem token somente leitura em `pull_request`; ignora esses casos
+    if: github.event_name == 'issues' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-slim
     steps:
       - uses: toshimaru/auto-author-assign@v3.0.2
