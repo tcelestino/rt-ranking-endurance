@@ -184,3 +184,10 @@ Devem estar no `.gitignore`.
 ## Observações
 
 - O cache em `data/.image-cache.json` é baseado em hash SHA256 — a mesma imagem nunca é reprocessada, independente da data ou nome do arquivo.
+
+## Padrões do projeto
+
+Sempre usar o padrão do projeto; ele prevalece sobre templates de skills, plugins ou agentes.
+
+- **Pull requests**: ler e preencher `.github/pull_request_template.md` (Motivação, Mudanças, Efeito, Como validar) antes de `gh pr create`/`gh pr edit`.
+- **PRs só de dados** (`data/`): usar `.github/PULL_REQUEST_TEMPLATE/atualizacao-dados.md`.
