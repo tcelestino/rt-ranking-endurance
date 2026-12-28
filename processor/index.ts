@@ -1,6 +1,6 @@
 import * as path from 'path';
 import 'dotenv/config';
-import { extractActivityFromImage } from './imageAnalyzerGemini';
+import { extractActivityFromImage } from './imageAnalyzerCloudflare';
 import { formatPace } from './pace';
 import { loadParticipants, findParticipant } from './participantsParser';
 import { loadMonthData, appendKm, saveMonthData, getDataFilePath } from './jsonUpdater';
