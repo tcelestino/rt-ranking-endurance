@@ -1,4 +1,4 @@
-import { ACTIVITY_PROMPT, ActivityResult, parseActivityResponse } from './kmPrompt';
+import { ACTIVITY_PROMPT, ActivityResult, parseActivityResponse, SYSTEM_PROMPT } from './kmPrompt';
 import { logger } from './logger';
 
 const log = logger.child({ module: 'imageAnalyzerCloudflare' });
@@ -30,6 +30,7 @@ export async function extractActivityFromImageBuffer(buffer: Buffer, mimeType: s
     headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
         {
           role: 'user',
           content: [
@@ -38,7 +39,8 @@ export async function extractActivityFromImageBuffer(buffer: Buffer, mimeType: s
           ],
         },
       ],
-      max_tokens: 60,
+      max_tokens: 256,
+      temperature: 0,
     }),
   });
 
