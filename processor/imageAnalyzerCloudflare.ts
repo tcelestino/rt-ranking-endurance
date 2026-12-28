@@ -1,5 +1,3 @@
-import * as fs from 'fs';
-import * as path from 'path';
 import { ACTIVITY_PROMPT, ActivityResult, parseActivityResponse, SYSTEM_PROMPT } from './kmPrompt';
 import { logger } from './logger';
 
@@ -61,10 +59,4 @@ export async function extractActivityFromImageBuffer(buffer: Buffer, mimeType: s
   }
   log.debug({ model, status: res.status, durationMs, rawResponse: response }, 'resposta do Workers AI');
   return parseActivityResponse(response);
-}
-
-export async function extractActivityFromImage(imagePath: string): Promise<ActivityResult> {
-  const ext = path.extname(imagePath).toLowerCase().replace('.', '');
-  const mimeType = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
-  return extractActivityFromImageBuffer(fs.readFileSync(path.resolve(imagePath)), mimeType);
 }

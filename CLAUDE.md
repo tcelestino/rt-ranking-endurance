@@ -41,6 +41,7 @@ rt-ranking-endurance/
 │   └── tsconfig.json           # noEmit, inclui ../processor
 ├── processor/                  # CLI local (não deployado)
 │   ├── index.ts
+│   ├── imageAnalyzerGemini.ts
 │   ├── imageAnalyzerCloudflare.ts
 │   ├── kmPrompt.ts
 │   ├── pace.ts
@@ -68,6 +69,8 @@ O projeto tem quatro partes independentes:
 ### Fluxo 1 — `npm run update` (processamento de imagens)
 
 **`processor/index.ts`** — ponto de entrada. Lê todos os arquivos de `images/`, detecta o gênero do corredor via `participantsParser`, verifica cache, chama o analyzer e salva o km no JSON correspondente. Imagens já em cache (mesmo hash SHA256) são ignoradas — não atualizam os JSONs.
+
+**`processor/imageAnalyzerGemini.ts`** — usa `gemini-2.0-flash` via `@google/genai`. Recebe o caminho da imagem e retorna `number` (km extraído).
 
 **`processor/jsonUpdater.ts`** — lê e escreve os arquivos JSON em `data/`. Funções principais: `loadMonthData`, `appendKm`, `saveMonthData`, `getDataFilePath`, `getMonthName`.
 
@@ -126,7 +129,7 @@ Para desenvolver use `npm run backoffice:dev` (`tsx watch`): reinicia ao mudar `
 
 Scripts do `processor/` reaproveitados pelo backoffice exportam a função principal e só executam `main()` com `if (require.main === module)`.
 
-**`processor/imageAnalyzerCloudflare.ts`** — chama a REST API do Workers AI (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_AI_MODEL` opcional; padrão `@cf/meta/llama-3.2-11b-vision-instruct`, que exige aceite único da licença Meta com `{"prompt":"agree"}`). Usado por `index.ts` (`extractActivityFromImage`) e pelo backoffice (`extractActivityFromImageBuffer`).
+**`processor/imageAnalyzerCloudflare.ts`** — chama a REST API do Workers AI (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_AI_MODEL` opcional; padrão `@cf/meta/llama-3.2-11b-vision-instruct`, que exige aceite único da licença Meta com `{"prompt":"agree"}`).
 
 **`processor/ranking.ts`** — cálculo dos rankings mensal/anual (por ano), `listRankingPeriods` e montagem do texto do ranking (`buildRankingMarkdown`); usado por `markdownGenerator.ts` e pelo backoffice.
 
@@ -134,7 +137,7 @@ Scripts do `processor/` reaproveitados pelo backoffice exportam a função princ
 
 **`processor/paceStats.ts`** — agregações puras de pace (`buildPaceStats`) sobre uma linha por atividade com pace: ranking por corredor (médio e melhor), corridas mais rápidas, pace por mês (F/M), todas as atividades com pace (`runs`) e pace do grupo. Sem I/O; coberto por `tests/paceStats.test.ts`.
 
-**`processor/kmPrompt.ts`** — prompt (`ACTIVITY_PROMPT`, resposta em JSON `{ km, pace }`) e `parseActivityResponse` usados pelo analyzer.
+**`processor/kmPrompt.ts`** — prompt (`ACTIVITY_PROMPT`, resposta em JSON `{ km, pace }`) e `parseActivityResponse` compartilhados entre Gemini e Cloudflare.
 
 **`processor/pace.ts`** — `parsePace` (`5:45`, `5'45"` → segundos), `formatPace` (`5'45"/km`), `paceTotals`/`averagePace` (média ponderada pela distância).
 
@@ -177,7 +180,7 @@ Página estática. Carrega dados via `fetch()` para a API (`API_BASE` detectado 
 
 ## Arquivos sensíveis
 
-- `.env` — variáveis de ambiente com API keys (`CLOUDFLARE_API_TOKEN`, `CLERK_SECRET_KEY`) (nunca commitar)
+- `.env` — variáveis de ambiente com API keys (`GEMINI_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLERK_SECRET_KEY`) (nunca commitar)
 
 Devem estar no `.gitignore`.
 

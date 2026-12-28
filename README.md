@@ -2,7 +2,7 @@
 
 Simples monorepo para automação de atualização de rankings do clube de corrida da R&T Academia
 
-O script lê screenshots de apps de corrida (Strava, Garmin, Nike Run, etc.), extrai o km percorrido (e o pace médio, quando aparece no print) via IA, utilizando o Workers AI (Cloudflare), salva em arquivos JSON locais, disponibiliza os dados via API e gera a página estática com os rankings.
+O script lê screenshots de apps de corrida (Strava, Garmin, Nike Run, etc.), extrai o km percorrido (e o pace médio, quando aparece no print) via IA, utilizando o Gemini, salva em arquivos JSON locais, disponibiliza os dados via API e gera a página estática com os rankings.
 
 ## Fluxo
 
@@ -10,12 +10,13 @@ O script lê screenshots de apps de corrida (Strava, Garmin, Nike Run, etc.), ex
 flowchart TD
     subgraph Entrada
         A[images/*.png] --> B[npm run update]
-        B --> W[Workers AI<br/>extrai km da imagem]
+        B --> D[Gemini API<br/>extrai km da imagem]
         U[Prints enviados<br/>no backoffice] --> BO[npm run backoffice<br/>localhost:3002 + Clerk]
         BO --> W[Workers AI<br/>extrai km da imagem]
     end
 
-    W --> C{Cache SHA256<br/>data/.image-cache.json}
+    D --> C{Cache SHA256<br/>data/.image-cache.json}
+    W --> C
     C -->|imagem nova| E{Gênero via<br/>data/runners.json}
     C -->|já processada| X[Ignorada]
     E -->|feminino| F[data/ano/female-mes.json]
@@ -53,14 +54,15 @@ rt-ranking-endurance/
 │       └── style.css             # Estilos da página
 ├── processor/                    # CLI local (não deployado)
 │   ├── index.ts                  # CLI principal — processa imagens e salva JSONs
+│   ├── imageAnalyzerGemini.ts    # Gemini Vision: extrai km da imagem
 │   ├── clearImages.ts            # Limpa a pasta /images
 │   ├── clearCache.ts             # Limpa o cache das imagens data/.image-cache.json
 │   ├── imageFiles.ts             # Funções para gerenciamento da pasta /images
 │   ├── manifest.ts               # Gera o data/manifest.json
 │   ├── jsonUpdater.ts            # Lê e escreve os arquivos JSON de dados
 │   ├── participantsParser.ts     # Carrega data/runners.json
-│   ├── imageAnalyzerCloudflare.ts # Workers AI (Cloudflare): extrai km da imagem
-│   ├── kmPrompt.ts               # Prompt e parse do km/pace usados pelo analisador
+│   ├── imageAnalyzerCloudflare.ts # Workers AI (Cloudflare): extrai km da imagem (backoffice)
+│   ├── kmPrompt.ts               # Prompt e parse do km/pace compartilhados pelos analisadores
 │   ├── pace.ts                   # Parse, formatação e média ponderada do pace
 │   ├── ranking.ts                # Cálculo dos rankings mensal/anual e texto do ranking
 │   └── cacheManager.ts           # Cache de imagens por hash SHA256
@@ -85,7 +87,7 @@ rt-ranking-endurance/
 ## Pré-requisitos
 
 - Node.js 22+
-- Conta na [Cloudflare](https://dash.cloudflare.com) com acesso ao Workers AI
+- Conta no [Google AI Studio](https://aistudio.google.com) com acesso à API Gemini
 - [GitHub CLI](https://cli.github.com) (`gh`) autenticado — necessário para `npm run deploy`
 
 ## Instalação
@@ -107,13 +109,22 @@ cp .env.example .env
 
 | Variável | Descrição |
 |---|---|
+| `GEMINI_API_KEY` | Chave da API Google Gemini (obrigatória) |
 | `CURRENT_MONTH` | Sobrescreve o mês atual (opcional, ex: `4` para abril) |
-| `CLOUDFLARE_ACCOUNT_ID` | ID da conta Cloudflare (obrigatória) |
-| `CLOUDFLARE_API_TOKEN` | Token com permissão Workers AI (obrigatória) |
+| `CLOUDFLARE_ACCOUNT_ID` | ID da conta Cloudflare (obrigatória para o backoffice) |
+| `CLOUDFLARE_API_TOKEN` | Token com permissão Workers AI (obrigatória para o backoffice) |
 | `CLOUDFLARE_AI_MODEL` | Modelo de visão do Workers AI (opcional, padrão `@cf/meta/llama-3.2-11b-vision-instruct`) |
 | `BACKOFFICE_PORT` | Porta do backoffice (opcional, padrão `3002`) |
 
-## Configurando o Workers AI
+## Configurando o API Gemini
+
+Para usar o processamento das imagens, é preciso adicionar sua chave da API do Gemini.
+
+Para obter a chave, acesse o [https://ai.google.dev/gemini-api/docs/api-key?hl=pt-br](https://ai.google.dev/gemini-api/docs/api-key?hl=pt-br)
+
+## Backoffice (Cloudflare Workers AI)
+
+Alternativa ao `npm run update`: interface local para marcar participantes, anexar os prints (Strava, Nike Run etc.), analisar com o Workers AI, revisar o km e salvar no JSON do mês vigente.
 
 Na primeira vez, aceite a licença do modelo Llama 3.2 Vision (exigência da Meta):
 
@@ -122,11 +133,7 @@ curl https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/ai/run
   -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -d '{ "prompt": "agree" }'
 ```
 
-## Backoffice (Cloudflare Workers AI)
-
-Alternativa ao `npm run update`: interface local para marcar participantes, anexar os prints (Strava, Nike Run etc.), analisar com o Workers AI, revisar o km e salvar no JSON do mês vigente.
-
-Para iniciar:
+Depois:
 
 ```bash
 npm run backoffice   # abre em http://localhost:3002
@@ -285,7 +292,7 @@ Remove todas imagens existentes na pasta `/images`
 npm run clear:cache
 ```
 
-Limpa o cache das imagens já enviadas para análise
+Limpa o cache das imagens já enviadas para análise no Gemini
 
 ## API e frontend
 

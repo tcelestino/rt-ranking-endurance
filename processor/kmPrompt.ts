@@ -43,8 +43,8 @@ function parseBareKm(raw: string): number {
   return parseKm(km, raw);
 }
 
-// O Workers AI devolve `response` já parseado (objeto) quando a saída é JSON válido
-// e texto nos demais casos. Aceita os dois formatos.
+// O Workers AI devolve `response` já parseado (objeto) quando a saída é JSON válido;
+// o Gemini devolve texto. Aceita os dois formatos.
 export function parseActivityResponse(response: unknown): ActivityResult {
   if (typeof response === 'object' && response !== null) {
     return toActivity(response as { km?: unknown; pace?: unknown }, JSON.stringify(response));
