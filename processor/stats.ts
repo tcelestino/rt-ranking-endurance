@@ -117,9 +117,13 @@ function loadMonth(month: number, year: number, runners: Runner[]): MonthData {
   return { month, activities, paced, detailed };
 }
 
-function isClosed(month: number, year: number): boolean {
-  const currentYear = new Date().getFullYear();
-  return year < currentYear || (year === currentYear && month < getCurrentMonth());
+// o mês vigente fecha no seu último dia, para os campeões já aparecerem nos gráficos
+export function isClosed(month: number, year: number, today = new Date()): boolean {
+  const currentYear = today.getFullYear();
+  if (year !== currentYear) return year < currentYear;
+  const currentMonth = getCurrentMonth(today);
+  if (month !== currentMonth) return month < currentMonth;
+  return new Date(currentYear, today.getMonth(), today.getDate() + 1).getMonth() !== today.getMonth();
 }
 
 function runnerKm(data: MonthData, runner: Runner): number[] {
